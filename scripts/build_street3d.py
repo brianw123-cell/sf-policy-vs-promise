@@ -26,8 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "manvi" / "public" / "street3d-data.json"
 
-# South, west, north, east. About 480 m by 470 m centred on Union Square.
-BBOX = (37.7855, -122.4100, 37.7898, -122.4047)
+# South, west, north, east. Union Square plus about two blocks on every side (~615 m by ~645 m).
+BBOX = (37.7850, -122.4110, 37.7908, -122.4040)
 OVERPASS = "https://overpass-api.de/api/interpreter"
 
 # Quotes shown on the page. Each must appear in its source, ignoring line breaks.

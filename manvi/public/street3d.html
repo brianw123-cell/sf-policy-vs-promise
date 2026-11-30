@@ -208,7 +208,7 @@ scene.add(new THREE.HemisphereLight(0xa8bbec, 0x2a3142, 1.3));
 const moon = new THREE.DirectionalLight(0xc6d4ff, 1.7);
 moon.position.set(-160, 260, 120);
 moon.castShadow = !isSmall;
-Object.assign(moon.shadow.camera, { left: -330, right: 330, top: 330, bottom: -330, near: 10, far: 900 });
+Object.assign(moon.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 1000 });
 moon.shadow.mapSize.set(2048, 2048);
 moon.shadow.bias = -0.0005;
 scene.add(moon);
@@ -280,8 +280,8 @@ try {
 // ---------- ground, roads, crossings ----------
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x1f2534, roughness: 0.95 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-const block = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), new THREE.MeshStandardMaterial({ color: 0x485163, roughness: 0.9 }));
-block.rotation.x = -Math.PI / 2; block.position.set(-65, 0.01, -30); block.receiveShadow = true; scene.add(block);
+const block = new THREE.Mesh(new THREE.PlaneGeometry(760, 760), new THREE.MeshStandardMaterial({ color: 0x485163, roughness: 0.9 }));
+block.rotation.x = -Math.PI / 2; block.position.set(-50, 0.01, 0); block.receiveShadow = true; scene.add(block);
 
 function ribbonGeometry(list, y) {
   const pos = [];
@@ -580,8 +580,9 @@ D.signals.forEach(([x, z], i) => {
   for (const sa of B ? [-1, 1] : [0]) for (const sb of [-1, 1]) {
     const px = x + ax * ca * sa + bx * cb * sb, pz = z + az * ca * sa + bz * cb * sb;
     poleSpots.push([px, pz]);
-    sigHeads.push({ sig, axis: 'A', p: V(px, 4.4, pz) });
-    if (B) sigHeads.push({ sig, axis: 'B', p: V(px, 3.85, pz) });
+    // one signal head per street, on the side of the pole facing that street's traffic
+    sigHeads.push({ sig, axis: 'A', x: px + bx * 0.45 * -sb, z: pz + bz * 0.45 * -sb, dx: ax, dz: az });
+    if (B) sigHeads.push({ sig, axis: 'B', x: px + ax * 0.45 * -sa, z: pz + az * 0.45 * -sa, dx: bx, dz: bz });
   }
   signals.set(k, sig);
 });
@@ -591,21 +592,35 @@ function lightFor(sig, dx, dz) {
   if (onA) return t < 12 ? 'g' : t < 15 ? 'y' : 'r';
   return t < 15 ? 'r' : t < 27 ? 'g' : 'y';
 }
-const poleIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.11, 4.6, 6), new THREE.MeshStandardMaterial({ color: 0x6b7280 }), poleSpots.length);
-const sigHeadIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: 0xffffff }), sigHeads.length);
+// Real-looking signal heads: yellow housing on a black backplate, red/yellow/green lamps on both faces.
+const poleIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.13, 4.8, 8), new THREE.MeshStandardMaterial({ color: 0x55605a, roughness: 0.6 }), poleSpots.length);
+const housingIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 1.05, 0.36), new THREE.MeshStandardMaterial({ color: 0xd9a514, roughness: 0.5 }), sigHeads.length);
+const plateIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 1.45, 0.72), new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: 0.8 }), sigHeads.length);
+const lampGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.05, 16); lampGeo.rotateZ(Math.PI / 2);
+const lampIM = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), sigHeads.length * 6);
+const LAMP = [['r', 0.33, 0xff2a2a], ['y', 0, 0xffc21a], ['g', -0.33, 0x22e06b]];
+const LAMP_ON = LAMP.map(([, , c]) => new THREE.Color(c)), LAMP_OFF = LAMP.map(([, , c]) => new THREE.Color(c).multiplyScalar(0.12));
 {
-  const o = new THREE.Object3D();
-  poleSpots.forEach(([px, pz], i) => { o.position.set(px, 2.3, pz); o.updateMatrix(); poleIM.setMatrixAt(i, o.matrix); });
-  sigHeads.forEach((h, i) => { o.position.copy(h.p); o.updateMatrix(); sigHeadIM.setMatrixAt(i, o.matrix); sigHeadIM.setColorAt(i, new THREE.Color(0x22c55e)); });
-  scene.add(poleIM, sigHeadIM);
+  const o = new THREE.Object3D(), part = new THREE.Object3D();
+  poleSpots.forEach(([px, pz], i) => { o.position.set(px, 2.4, pz); o.rotation.set(0, 0, 0); o.updateMatrix(); poleIM.setMatrixAt(i, o.matrix); });
+  sigHeads.forEach((h, i) => {
+    o.position.set(h.x, 4.1, h.z); o.rotation.set(0, Math.atan2(-h.dz, h.dx), 0); o.updateMatrix(); // local +x faces along the street
+    housingIM.setMatrixAt(i, o.matrix); plateIM.setMatrixAt(i, o.matrix);
+    let n = 0;
+    for (const face of [1, -1]) LAMP.forEach(([, y], k) => {
+      part.position.set(face * 0.19, y, 0); part.updateMatrix();
+      lampIM.setMatrixAt(i * 6 + n, o.matrix.clone().multiply(part.matrix)); lampIM.setColorAt(i * 6 + n, LAMP_OFF[k]); n++;
+    });
+  });
+  poleIM.castShadow = housingIM.castShadow = true;
+  scene.add(poleIM, housingIM, plateIM, lampIM);
 }
-const SIG_COLOR = { g: new THREE.Color(0x22c55e), y: new THREE.Color(0xfacc15), r: new THREE.Color(0xef4444) };
 function updateSignalHeads() {
   sigHeads.forEach((h, i) => {
     const s = h.sig, st = h.axis === 'A' ? lightFor(s, s.ax, s.az) : lightFor(s, s.bx, s.bz);
-    sigHeadIM.setColorAt(i, SIG_COLOR[st]);
+    for (let n = 0; n < 6; n++) { const k = n % 3; lampIM.setColorAt(i * 6 + n, LAMP[k][0] === st ? LAMP_ON[k] : LAMP_OFF[k]); }
   });
-  if (sigHeadIM.instanceColor) sigHeadIM.instanceColor.needsUpdate = true;
+  if (lampIM.instanceColor) lampIM.instanceColor.needsUpdate = true;
 }
 
 const plateChars = 'ABCDEFGHJKLMNPRSTUVWXYZ';
@@ -970,6 +985,7 @@ tick();
 window.__street3d = { devices: devices.length, readers: readers.length, cars: cars.length, edges: edges.length,
   get reads() { return readCount; }, get clock() { return clock; }, renderer, cars, signals, stepCars,
   // test hook: run the traffic simulation forward without rendering
+  look(p, t) { setView(null); fly = null; camera.position.set(...p); controls.target.set(...t); controls.update(); },
   view(name) { setView(name); if (fly) { camera.position.copy(fly.p1); controls.target.copy(fly.t1); fly = null; } controls.update(); },
   select(i) { showDetail(devices[i]); if (fly) { camera.position.copy(fly.p1); controls.target.copy(fly.t1); fly = null; } },
   fastForward(sec) { for (let t = 0; t < sec; t += 0.05) { clock += 0.05; stepCars(0.05); checkReads(); } return readCount; } };
