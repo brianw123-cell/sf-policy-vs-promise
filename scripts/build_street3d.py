@@ -90,6 +90,17 @@ def fetch():
         return json.load(r)
 
 
+def first_mapped(node_id):
+    """Date a volunteer first added this device to OpenStreetMap, or None if offline."""
+    try:
+        req = urllib.request.Request(f"https://api.openstreetmap.org/api/0.6/node/{node_id}/history.json",
+                                     headers={"User-Agent": "watchtheflock-street3d/1.0"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.load(r)["elements"][0]["timestamp"][:10]
+    except Exception:
+        return None
+
+
 def num(v, default=None):
     if v is None:
         return default
@@ -162,8 +173,17 @@ def main():
             j = i
         return inside
 
+    def underground(t):
+        # OSM often draws underground subway stations as building outlines; they aren't above ground.
+        return (t.get("building") == "train_station" or t.get("location") == "underground"
+                or str(t.get("layer", "0")).startswith("-"))
+
     def add_building(p, t):
-        if len(p) < 4:
+        if len(p) < 4 or underground(t):
+            return
+        if t.get("building") == "roof":  # canopy: a thin slab, not a solid block
+            top = height(t) or 4
+            buildings.append({"pts": p, "h": round(top, 1), "min": round(top - 0.4, 1), "name": t.get("name"), "kind": "roof"})
             return
         # Skip an outline that has building:parts inside it; the parts carry the shape.
         if any(contains(p, cx, cz) for cx, cz in part_centroids):
@@ -214,9 +234,10 @@ def main():
         if hw in ROAD_WIDTH:
             lanes = num(t.get("lanes"))
             width = num(t.get("width")) or (lanes * 3.3 + 2 if lanes else ROAD_WIDTH[hw])
+            covered = t.get("tunnel") in ("yes", "building_passage") or str(t.get("layer", "0")).startswith("-")
             roads.append({"pts": pts(w), "w": round(width, 1), "kind": hw, "name": t.get("name"),
-                          "oneway": t.get("oneway") == "yes",
-                          "drive": hw not in ("pedestrian", "busway", "service") and t.get("access") != "no"})
+                          "service": t.get("service"), "oneway": t.get("oneway") == "yes",
+                          "drive": hw not in ("pedestrian", "busway", "service") and t.get("access") != "no" and not covered})
         elif hw == "footway" and t.get("footway") == "crossing":
             crossings.append({"pts": pts(w)})
         if t.get("railway") in ("tram", "light_rail") and t.get("level", "0") == "0" and t.get("tunnel") != "yes":
@@ -264,8 +285,22 @@ def main():
         short = [n.replace(" Street", " St").replace(" Avenue", " Ave") for n, _ in top]
         return " near ".join(short)
 
+    driveways = [r for r in roads if r.get("service") == "driveway"]
+
+    def dist_to(r, x, z):
+        best = 1e9
+        for (ax, az), (bx, bz) in zip(r["pts"], r["pts"][1:]):
+            dx, dz = bx - ax, bz - az
+            L = dx * dx + dz * dz or 1
+            u = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / L))
+            best = min(best, math.hypot(ax + u * dx - x, az + u * dz - z))
+        return best
+
     for d in devices:
         d["near"] = nearest_streets(d["x"], d["z"])
+        d["atDriveway"] = any(dist_to(r, d["x"], d["z"]) < 12 for r in driveways)
+        if d["kind"] == "alpr":
+            d["firstMapped"] = first_mapped(d["id"])
 
     data = {
         "place": "Union Square, San Francisco (Geary St & Stockton St)",

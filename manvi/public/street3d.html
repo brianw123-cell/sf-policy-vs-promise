@@ -71,6 +71,7 @@
   .lbl { font-size: 11px; color: #e2e8f0; text-shadow: 0 1px 3px #000, 0 0 6px #000; white-space: nowrap; }
   .lbl.street { color: #94a3b8; font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; }
   .lbl.dev { color: #fecaca; font-weight: 600; }
+  .lbl.cam { color: #a5f3fc; font-size: 10px; }
   .lbl.cloud { color: #fca5a5; font-size: 11px; text-align: center; line-height: 1.3; }
   #tip { position: fixed; z-index: 6; pointer-events: none; background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 4px 8px;
     font-size: 12px; display: none; }
@@ -145,7 +146,7 @@
       <label class="chip"><input type="checkbox" data-layer="alpr" checked><span class="sw" style="background:var(--alpr)"></span>Other plate readers</label>
       <label class="chip"><input type="checkbox" data-layer="cam" checked><span class="sw" style="background:var(--cam)"></span>Cameras</label>
       <label class="chip"><input type="checkbox" data-layer="cones" checked>Coverage cones</label>
-      <label class="chip"><input type="checkbox" data-layer="beams" checked>Beacons</label>
+      <label class="chip"><input type="checkbox" data-layer="beams" checked>Location beams</label>
       <label class="chip"><input type="checkbox" data-layer="labels" checked>Labels</label>
     </div>
     <p class="small muted" style="margin-top:8px">Tap or click any device to see who runs it and what happens to what it records. Drag to turn, pinch or scroll to zoom.</p>
@@ -154,7 +155,7 @@
     <div id="quotes"></div>
 
     <h3>How to read this</h3>
-    <p class="small muted">Buildings, streets, trees and devices come from OpenStreetMap, where volunteers map cameras they can see from the street. The map is missing devices nobody has logged, and positions are approximate. The cars are a simulation: they show where a car would pass through a plate reader's view, not real traffic or real reads. Coverage cones use typical ranges (about 35 m for a plate reader), not vendor specs.</p>
+    <p class="small muted">Buildings, streets, trees and devices come from OpenStreetMap, where volunteers map cameras they can see from the street. SFPD hasn't confirmed any of these locations, since it keeps its own map private. The map is missing devices nobody has logged, and positions are approximate. The tall beams of light only mark where devices are, so you can find them from far away; real devices don't have them. The cars are a simulation: they show where a car would pass through a plate reader's view, not real traffic or real reads. Coverage cones use typical ranges (about 35 m for a plate reader), not vendor specs.</p>
     <p class="small muted">Union Square's business district runs its own network of hundreds of private cameras. SFPD got live access to it during the 2020 protests and asked for it again in January 2023 (<a href="https://www.eff.org/deeplinks/2020/07/san-francisco-police-accessed-business-district-camera-network-spy-protestors" target="_blank" rel="noopener">EFF, 2020</a>, <a href="https://www.eff.org/deeplinks/2023/05/sfpd-obtained-live-access-business-camera-network-anticipation-tyre-nichols" target="_blank" rel="noopener">EFF, 2023</a>). OpenStreetMap doesn't say which cameras here belong to it.</p>
     <p class="small muted" id="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL.</p>
   </div>
@@ -184,7 +185,7 @@ try {
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, isSmall ? 1.75 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.45;
 renderer.shadowMap.enabled = !isSmall;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('#stage').appendChild(renderer.domElement);
@@ -193,8 +194,8 @@ const labelRenderer = new CSS2DRenderer({ element: $('#labels') });
 labelRenderer.setSize(innerWidth, innerHeight);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x070b14);
-scene.fog = new THREE.Fog(0x070b14, 380, 900);
+scene.background = new THREE.Color(0x0e1628);
+scene.fog = new THREE.Fog(0x0e1628, 450, 1000);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.5, 3000);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -203,8 +204,8 @@ controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 4;
 controls.maxDistance = 700;
 
-scene.add(new THREE.HemisphereLight(0x7d8fc4, 0x10131c, 0.75));
-const moon = new THREE.DirectionalLight(0xc6d4ff, 1.25);
+scene.add(new THREE.HemisphereLight(0xa8bbec, 0x2a3142, 1.3));
+const moon = new THREE.DirectionalLight(0xc6d4ff, 1.7);
 moon.position.set(-160, 260, 120);
 moon.castShadow = !isSmall;
 Object.assign(moon.shadow.camera, { left: -330, right: 330, top: 330, bottom: -330, near: 10, far: 900 });
@@ -277,9 +278,9 @@ try {
 }
 
 // ---------- ground, roads, crossings ----------
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x151a26, roughness: 0.95 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x1f2534, roughness: 0.95 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-const block = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), new THREE.MeshStandardMaterial({ color: 0x2e3544, roughness: 0.9 }));
+const block = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), new THREE.MeshStandardMaterial({ color: 0x485163, roughness: 0.9 }));
 block.rotation.x = -Math.PI / 2; block.position.set(-65, 0.01, -30); block.receiveShadow = true; scene.add(block);
 
 function ribbonGeometry(list, y) {
@@ -304,10 +305,10 @@ function ribbonGeometry(list, y) {
 }
 const driveRoads = D.roads.filter((r) => r.drive);
 const roadMesh = new THREE.Mesh(ribbonGeometry(D.roads.filter((r) => r.kind !== 'pedestrian'), 0.04),
-  new THREE.MeshStandardMaterial({ color: 0x0a0d13, roughness: 0.85, side: THREE.DoubleSide }));
+  new THREE.MeshStandardMaterial({ color: 0x1b2029, roughness: 0.85, side: THREE.DoubleSide }));
 roadMesh.receiveShadow = true; scene.add(roadMesh);
 const pedMesh = new THREE.Mesh(ribbonGeometry(D.roads.filter((r) => r.kind === 'pedestrian'), 0.035),
-  new THREE.MeshStandardMaterial({ color: 0x343b4b, roughness: 0.9, side: THREE.DoubleSide }));
+  new THREE.MeshStandardMaterial({ color: 0x5a6375, roughness: 0.9, side: THREE.DoubleSide }));
 pedMesh.receiveShadow = true; scene.add(pedMesh);
 
 // lane markings
@@ -330,7 +331,7 @@ pedMesh.receiveShadow = true; scene.add(pedMesh);
     else for (let k = 1; k < lanes; k++) dashes(offsetLine(r.pts, -lanes * 3.3 / 2 + k * 3.3), 0.06);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xa3acb9, transparent: true, opacity: 0.85 })));
+  scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xe5e7eb, transparent: true, opacity: 0.8 })));
 }
 // crosswalk bars
 {
@@ -469,15 +470,6 @@ if (cableLines.length) {
   label('Powell cable car', 'street', V(0, 4, 0), car);
 }
 
-// ---------- traffic signals ----------
-const signalHeads = [];
-D.signals.forEach(([x, z], i) => {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6), new THREE.MeshStandardMaterial({ color: 0x374151 }));
-  pole.position.set(x, 2.1, z); scene.add(pole);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
-  head.position.set(x, 4.25, z); scene.add(head); signalHeads.push({ head, phase: i % 2 });
-});
-
 // ---------- surveillance devices ----------
 const devices = [];
 const pickables = [];
@@ -501,8 +493,8 @@ D.devices.forEach((d) => {
   led.position.set(d.x, headY + (isAlpr ? 0.4 : 0.25), d.z); g.add(led);
 
   // beacon so devices are findable from far away
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(isAlpr ? 0.35 : 0.15, isAlpr ? 0.35 : 0.15, isAlpr ? 60 : 22, 8, 1, true),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: isAlpr ? 0.22 : 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(isAlpr ? 0.25 : 0.12, isAlpr ? 0.25 : 0.12, isAlpr ? 60 : 22, 8, 1, true),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: isAlpr ? 0.18 : 0.1, blending: THREE.AdditiveBlending, depthWrite: false }));
   beam.position.set(d.x, headY + (isAlpr ? 30 : 11), d.z); groups.beams.add(beam);
   beam.userData.cat = cat;
 
@@ -532,6 +524,7 @@ D.devices.forEach((d) => {
   const twin = devices.find((o) => o.isAlpr && o.label && o.cat === cat && Math.hypot(o.apex.x - d.x, o.apex.z - d.z) < 12);
   if (isAlpr && twin) twin.label.element.textContent = (isSfpd ? 'SFPD Flock' : 'Plate reader') + ' ×2';
   else if (isAlpr) dev.label = label(isSfpd ? 'SFPD Flock' : 'Plate reader', 'dev', V(d.x, headY + 2.2, d.z));
+  else { dev.label = label('Camera', 'cam', V(d.x, headY + 1.3, d.z)); dev.label.visible = false; }
 });
 const readers = devices.filter((v) => v.isAlpr && v.dir != null);
 
@@ -564,74 +557,193 @@ for (const r of driveRoads) {
   }
 }
 const entries = edges.filter((e) => !incoming.get(key(e.a)));
+
+// ---------- traffic signals: poles on the corners, cars stop on red ----------
+// OSM puts a signal on the intersection's centre point, so the poles are moved out to the four corners.
+const SIG_PERIOD = 30;
+const signals = new Map();
+const poleSpots = [], sigHeads = [];
+D.signals.forEach(([x, z], i) => {
+  const k = key([x, z]);
+  const touching = [...(adj.get(k) || []).map((e) => [e.dx, e.dz, e.w]), ...edges.filter((e) => key(e.b) === k).map((e) => [-e.dx, -e.dz, e.w])];
+  if (!touching.length) return; // a signal on a footpath, not a road
+  const [ax, az] = touching[0];
+  let wA = 0, B = null;
+  for (const [dx, dz, w] of touching) {
+    if (Math.abs(dx * ax + dz * az) > 0.7) wA = Math.max(wA, w);
+    else if (!B) B = [dx, dz, w]; else B[2] = Math.max(B[2], w);
+  }
+  const bx = B ? B[0] : -az, bz = B ? B[1] : ax, wB = B ? B[2] : 0;
+  const sig = { ax, az, bx, bz, offset: (i * 7) % SIG_PERIOD,
+    stopA: B ? wB / 2 + 3 : 3, stopB: wA / 2 + 3 }; // where a car on each road stops
+  const ca = B ? wB / 2 + 1.4 : 0, cb = wA / 2 + 1.4;
+  for (const sa of B ? [-1, 1] : [0]) for (const sb of [-1, 1]) {
+    const px = x + ax * ca * sa + bx * cb * sb, pz = z + az * ca * sa + bz * cb * sb;
+    poleSpots.push([px, pz]);
+    sigHeads.push({ sig, axis: 'A', p: V(px, 4.4, pz) });
+    if (B) sigHeads.push({ sig, axis: 'B', p: V(px, 3.85, pz) });
+  }
+  signals.set(k, sig);
+});
+function lightFor(sig, dx, dz) {
+  const onA = Math.abs(dx * sig.ax + dz * sig.az) >= Math.abs(dx * sig.bx + dz * sig.bz);
+  const t = (clock + sig.offset) % SIG_PERIOD;
+  if (onA) return t < 12 ? 'g' : t < 15 ? 'y' : 'r';
+  return t < 15 ? 'r' : t < 27 ? 'g' : 'y';
+}
+const poleIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.11, 4.6, 6), new THREE.MeshStandardMaterial({ color: 0x6b7280 }), poleSpots.length);
+const sigHeadIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: 0xffffff }), sigHeads.length);
+{
+  const o = new THREE.Object3D();
+  poleSpots.forEach(([px, pz], i) => { o.position.set(px, 2.3, pz); o.updateMatrix(); poleIM.setMatrixAt(i, o.matrix); });
+  sigHeads.forEach((h, i) => { o.position.copy(h.p); o.updateMatrix(); sigHeadIM.setMatrixAt(i, o.matrix); sigHeadIM.setColorAt(i, new THREE.Color(0x22c55e)); });
+  scene.add(poleIM, sigHeadIM);
+}
+const SIG_COLOR = { g: new THREE.Color(0x22c55e), y: new THREE.Color(0xfacc15), r: new THREE.Color(0xef4444) };
+function updateSignalHeads() {
+  sigHeads.forEach((h, i) => {
+    const s = h.sig, st = h.axis === 'A' ? lightFor(s, s.ax, s.az) : lightFor(s, s.bx, s.bz);
+    sigHeadIM.setColorAt(i, SIG_COLOR[st]);
+  });
+  if (sigHeadIM.instanceColor) sigHeadIM.instanceColor.needsUpdate = true;
+}
+
 const plateChars = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 const newPlate = () => Math.floor(Math.random() * 9 + 1) + [0, 1, 2].map(() => plateChars[Math.floor(Math.random() * plateChars.length)]).join('') + String(Math.floor(Math.random() * 1000)).padStart(3, '0');
-const CAR_N = isSmall ? 22 : 42;
-const carColors = [0xe5e7eb, 0x111827, 0x6b7280, 0x1d4ed8, 0xb91c1c, 0x9ca3af, 0x0f766e, 0xf5f5f4, 0x374151, 0xfacc15];
-const bodyIM = new THREE.InstancedMesh(new THREE.BoxGeometry(4.4, 0.9, 1.85), new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.5 }), CAR_N);
-const cabIM = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 0.6, 1.65), new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.2, metalness: 0.6 }), CAR_N);
-const headIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.18, 1.5), new THREE.MeshBasicMaterial({ color: 0xfff4d6 }), CAR_N);
-const tailIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.18, 1.5), new THREE.MeshBasicMaterial({ color: 0xff2d2d }), CAR_N);
-bodyIM.castShadow = true; [bodyIM, cabIM, headIM, tailIM].forEach((m) => scene.add(m));
+const CAR_N = isSmall ? 22 : 40;
+// bright paint so cars stand out on dark asphalt
+const carColors = [0xf8fafc, 0x60a5fa, 0xfbbf24, 0xf87171, 0xcbd5e1, 0x34d399, 0xa78bfa, 0xfb923c, 0x38bdf8, 0xe2e8f0];
+const bodyIM = new THREE.InstancedMesh(new THREE.BoxGeometry(4.6, 1.0, 2.0), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.3, emissive: 0x202630 }), CAR_N);
+const cabIM = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 0.65, 1.8), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2, metalness: 0.6, emissive: 0x0b1220 }), CAR_N);
+const headIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.22, 1.6), new THREE.MeshBasicMaterial({ color: 0xfff4d6 }), CAR_N);
+const tailIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.22, 1.6), new THREE.MeshBasicMaterial({ color: 0xff2d2d }), CAR_N);
+const beamShape = new THREE.Shape([new THREE.Vector2(2.3, -0.9), new THREE.Vector2(15, -3.6), new THREE.Vector2(15, 3.6), new THREE.Vector2(2.3, 0.9)]);
+const beamGeo = new THREE.ShapeGeometry(beamShape); beamGeo.rotateX(-Math.PI / 2);
+const lightIM = new THREE.InstancedMesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.17, blending: THREE.AdditiveBlending, depthWrite: false }), CAR_N);
+bodyIM.castShadow = true; [bodyIM, cabIM, headIM, tailIM, lightIM].forEach((m) => scene.add(m));
 const cars = [];
-function placeCar(c, e) { c.e = e; c.t = 0; c.lane = c.e.oneway ? Math.floor(Math.random() * c.e.lanes) : 0; }
-function spawn(c, anywhere) {
-  const pool = anywhere || !entries.length ? edges : entries;
-  placeCar(c, pool[Math.floor(Math.random() * pool.length)]);
-  if (anywhere) c.t = Math.random() * c.e.L;
-  c.plate = newPlate(); c.readLog = []; c.lastRead = {};
-}
-for (let i = 0; i < CAR_N; i++) {
-  const c = { speed: 7 + Math.random() * 4, v: 0, pos: V(0, 0, 0), yaw: 0 };
-  bodyIM.setColorAt(i, new THREE.Color(carColors[i % carColors.length]));
-  spawn(c, true); cars.push(c);
+function chooseNext(e) {
+  const options = (adj.get(key(e.b)) || []).filter((n) => key(n.b) !== key(e.a));
+  if (!options.length) return null;
+  options.sort((p, q) => (q.dx * e.dx + q.dz * e.dz) - (p.dx * e.dx + p.dz * e.dz)); // straight ahead first
+  return Math.random() < 0.7 ? options[0] : options[Math.floor(Math.random() * options.length)];
 }
 function laneOffset(c) {
   const e = c.e;
   return e.oneway ? (-e.lanes / 2 + c.lane + 0.5) * 3.3 : e.w / 4;
 }
-const dummy = new THREE.Object3D(), tmpM = new THREE.Matrix4(), offM = new THREE.Matrix4();
+function rawPos(c, out) { // where the car sits on its lane right now (right of travel is (-dz, dx))
+  const e = c.e;
+  return out.set(e.a[0] + e.dx * c.t - e.dz * c.off, 0, e.a[1] + e.dz * c.t + e.dx * c.off);
+}
+const entryClear = (e) => !cars.some((o) => !o.parked && Math.hypot(o.raw.x - e.a[0], o.raw.z - e.a[1]) < 14);
+function spawn(c, anywhere) {
+  const pool = anywhere || !entries.length ? edges : entries;
+  let e = pool[Math.floor(Math.random() * pool.length)];
+  if (!anywhere) {
+    // enter only where the road edge is clear; otherwise wait off-map and try again next frame
+    const free = entries.filter(entryClear);
+    if (!free.length) { c.parked = true; c.raw.set(0, -500, 0); c.pos.copy(c.raw); return; }
+    e = free[Math.floor(Math.random() * free.length)];
+  }
+  c.parked = false;
+  c.e = e;
+  c.t = anywhere ? Math.random() * c.e.L : 0;
+  c.lane = c.e.oneway ? Math.floor(Math.random() * c.e.lanes) : 0;
+  c.off = laneOffset(c); c.next = chooseNext(c.e); c.v = c.speed * 0.6; c.stuck = 0; c.ghost = 0;
+  rawPos(c, c.raw); c.pos.copy(c.raw); c.yaw = Math.atan2(-c.e.dz, c.e.dx);
+  c.plate = newPlate(); c.readLog = []; c.lastRead = {};
+}
+for (let i = 0; i < CAR_N; i++) {
+  const c = { speed: 7 + Math.random() * 3.5, v: 0, pos: V(0, 0, 0), raw: V(0, 0, 0), yaw: 0 };
+  bodyIM.setColorAt(i, new THREE.Color(carColors[i % carColors.length]));
+  spawn(c, true); cars.push(c);
+}
+// spread the starting cars out so none overlap
+for (let pass = 0; pass < 3; pass++) for (const c of cars) if (cars.some((o) => o !== c && o.raw.distanceTo(c.raw) < 7)) spawn(c, true);
+
+const dummy = new THREE.Object3D(), tmpM = new THREE.Matrix4(), offM = new THREE.Matrix4(), tmpV = V(0, 0, 0);
 function stepCars(dt) {
-  for (const c of cars) {
-    // keep a gap to the car ahead in the same lane
-    let target = c.speed;
-    for (const o of cars) {
-      if (o !== c && o.e === c.e && o.lane === c.lane && o.t > c.t && o.t - c.t < 8) { target = 0; break; }
+  cars.forEach((c, ci) => {
+    if (c.parked) { spawn(c, false); return; }
+    let target = c.speed, blockedByCar = false;
+    const fx = c.e.dx, fz = c.e.dz;
+
+    // traffic light at the end of this road piece, or the next one
+    let sig = signals.get(key(c.e.b)), dist = c.e.L - c.t, dirE = c.e;
+    if (!sig && c.next) { sig = signals.get(key(c.next.b)); dist += c.next.L; dirE = c.next; }
+    if (sig) {
+      const light = lightFor(sig, dirE.dx, dirE.dz);
+      const onA = Math.abs(dirE.dx * sig.ax + dirE.dz * sig.az) >= Math.abs(dirE.dx * sig.bx + dirE.dz * sig.bz);
+      const gap = dist - (onA ? sig.stopA : sig.stopB);
+      if ((light === 'r' || (light === 'y' && gap > 6)) && gap > -0.5 && gap < 45) target = Math.min(target, Math.max(0, gap * 0.8));
     }
-    c.v += (target - c.v) * Math.min(1, dt * 2.5);
+
+    // keep a safe gap to any car ahead, on any road piece (always on)
+    for (const o of cars) {
+      if (o === c || o.parked) continue;
+      const rx = o.pos.x - c.pos.x, rz = o.pos.z - c.pos.z;
+      const ahead = rx * fx + rz * fz, side = rx * -fz + rz * fx;
+      if (Math.abs(side) >= 2.2) continue;
+      // directly alongside (merging): the car listed later waits
+      if ((ahead > 0.5 && ahead < 14) || (Math.abs(ahead) <= 0.5 && cars.indexOf(o) < ci)) target = Math.min(target, Math.max(0, (ahead - 6.5) * 1.3));
+    }
+    // crossing traffic: don't enter the intersection while another car is going across it
+    let blockedCross = false;
+    if (c.ghost <= 0) {
+      const remain = c.e.L - c.t, bx = c.e.b[0], bz = c.e.b[1];
+      if (remain < 16 && remain > 8) for (const o of cars) {
+        if (o === c || o.parked) continue;
+        if (Math.hypot(o.pos.x - bx, o.pos.z - bz) < 10 && Math.abs(o.e.dx * fx + o.e.dz * fz) < 0.7) {
+          target = Math.min(target, Math.max(0, (remain - 9) * 1.2)); blockedCross = true; break;
+        }
+      }
+    } else c.ghost -= dt;
+    // two cars waiting on each other across a corner: let this one go first
+    c.stuck = blockedCross && c.v < 0.3 ? c.stuck + dt : 0;
+    if (c.stuck > 4) { c.ghost = 2; c.stuck = 0; }
+
+    c.v += (target - c.v) * Math.min(1, dt * (target < c.v ? 6 : 1.5));
     c.t += c.v * dt;
     while (c.t > c.e.L) {
-      const rest = c.t - c.e.L;
-      const options = (adj.get(key(c.e.b)) || []).filter((n) => key(n.b) !== key(c.e.a));
-      if (!options.length) { spawn(c, false); break; }
-      options.sort((p, q) => (q.dx * c.e.dx + q.dz * c.e.dz) - (p.dx * c.e.dx + p.dz * c.e.dz));
-      const pickE = Math.random() < 0.7 ? options[0] : options[Math.floor(Math.random() * options.length)];
-      const lane = Math.min(c.lane, pickE.lanes - 1);
-      c.e = pickE; c.lane = pickE.oneway ? lane : 0; c.t = rest;
+      const rest = c.t - c.e.L, nxt = c.next;
+      if (!nxt) { spawn(c, false); break; }
+      c.e = nxt; c.next = chooseNext(nxt);
+      c.lane = nxt.oneway ? Math.min(c.lane, nxt.lanes - 1) : 0; c.t = rest;
     }
-    const e = c.e, off = laneOffset(c);
-    // right of travel is (-dz, dx)
-    c.pos.set(e.a[0] + e.dx * c.t - e.dz * off, 0, e.a[1] + e.dz * c.t + e.dx * off);
-    const yaw = Math.atan2(-e.dz, e.dx);
-    let dy = yaw - c.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-    c.yaw += dy * Math.min(1, dt * 6);
-  }
-  cars.forEach((c, i) => {
-    dummy.position.set(c.pos.x, 0.75, c.pos.z); dummy.rotation.set(0, c.yaw, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-    bodyIM.setMatrixAt(i, dummy.matrix);
-    tmpM.copy(dummy.matrix); offM.makeTranslation(-0.3, 0.7, 0); cabIM.setMatrixAt(i, tmpM.clone().multiply(offM));
-    offM.makeTranslation(2.21, 0, 0); headIM.setMatrixAt(i, tmpM.clone().multiply(offM));
-    offM.makeTranslation(-2.21, 0, 0); tailIM.setMatrixAt(i, tmpM.clone().multiply(offM));
+    // ease into the new lane position instead of jumping sideways
+    c.off += (laneOffset(c) - c.off) * Math.min(1, dt * 1.2);
+    rawPos(c, c.raw);
+    const prev = tmpV.copy(c.pos);
+    // follow the lane smoothly, never faster than the car is actually driving (no sideways snaps at corners)
+    const gapV = c.raw.clone().sub(c.pos), gapL = gapV.length(), maxStep = (c.v * 1.5 + 1) * dt;
+    if (gapL > 25) c.pos.copy(c.raw); else if (gapL > maxStep) c.pos.addScaledVector(gapV, maxStep / gapL); else c.pos.copy(c.raw);
+    const mx = c.pos.x - prev.x, mz = c.pos.z - prev.z;
+    if (mx * mx + mz * mz > 1e-4) {
+      const yaw = Math.atan2(-mz, mx);
+      let dy = yaw - c.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+      c.yaw += dy * Math.min(1, dt * 8);
+    }
   });
-  [bodyIM, cabIM, headIM, tailIM].forEach((m) => (m.instanceMatrix.needsUpdate = true));
+  cars.forEach((c, i) => {
+    // parked cars sit far below the map, out of sight
+    dummy.position.set(c.pos.x, c.pos.y + 0.8, c.pos.z); dummy.rotation.set(0, c.yaw, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    bodyIM.setMatrixAt(i, dummy.matrix);
+    tmpM.copy(dummy.matrix); offM.makeTranslation(-0.3, 0.8, 0); cabIM.setMatrixAt(i, tmpM.clone().multiply(offM));
+    offM.makeTranslation(2.31, 0, 0); headIM.setMatrixAt(i, tmpM.clone().multiply(offM));
+    offM.makeTranslation(-2.31, 0, 0); tailIM.setMatrixAt(i, tmpM.clone().multiply(offM));
+    offM.makeTranslation(0, -0.72, 0); lightIM.setMatrixAt(i, tmpM.clone().multiply(offM));
+  });
+  [bodyIM, cabIM, headIM, tailIM, lightIM].forEach((m) => (m.instanceMatrix.needsUpdate = true));
 }
 
 // plate reads
-let readCount = 0, clock = 0;
+let readCount = 0, clock = 0, labelTick = 0;
 const pulses = [], plates = [];
 const logEl = $('#log');
 function checkReads() {
   for (const c of cars) {
+    if (c.parked) continue;
     for (const r of readers) {
       const dx = c.pos.x - r.apex.x, dz = c.pos.z - r.apex.z, dist = Math.hypot(dx, dz);
       if (dist > r.range || dist < 2) continue;
@@ -685,13 +797,16 @@ function showDetail(dev) {
       <p class="small"><a href="/heatmap.html">See how SFPD's policy compares to its practice →</a></p>`;
   } else if (dev.isAlpr) {
     title = 'Plate reader, owner not recorded';
-    body = `<p class="small">OpenStreetMap doesn't say who runs this one. It could be SFPD, a garage, a hotel or a store. If it's private, San Francisco's surveillance ordinance doesn't cover it, because that law only applies to city departments.</p>`;
+    body = d.atDriveway
+      ? `<p class="small">It sits at a driveway into the garage under Union Square and faces in, so it's most likely the garage's own reader for parking, not a police camera. OpenStreetMap doesn't say who runs it. If it's private, San Francisco's surveillance ordinance doesn't cover it, because that law only applies to city departments.</p>`
+      : `<p class="small">OpenStreetMap doesn't say who runs this one. It could be SFPD, a garage, a hotel or a store. If it's private, San Francisco's surveillance ordinance doesn't cover it, because that law only applies to city departments.</p>`;
   } else {
     title = 'Camera, owner not recorded';
     body = `<p class="small">Probably a store, hotel or building camera. The Union Square business district runs hundreds of its own cameras, and SFPD has asked for live access to that network. OpenStreetMap doesn't say whether this camera is one of them.</p>`;
   }
   el.innerHTML = `<button class="close" aria-label="Close details">×</button><h4 style="color:#${dev.color.getHexString()}">${title}</h4>
-    <div class="small muted">${d.near}</div><div class="small" style="margin-top:4px">${facts.join(' · ')}</div>${body}
+    <div class="small muted">${d.near}</div><div class="small" style="margin-top:4px">${facts.join(' · ')}</div>
+    ${d.firstMapped ? `<div class="small muted" style="margin-top:4px">Added to OpenStreetMap by a volunteer on ${new Date(d.firstMapped + 'T12:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}. ${dev.isSfpd ? "Tagged as SFPD's; SFPD hasn't confirmed it." : ''}</div>` : ''}${body}
     ${dev.isAlpr ? `<div class="small muted">Simulated reads here this visit: <b>${dev.reads}</b></div>` : ''}
     <div class="small" style="margin-top:6px"><a href="https://www.openstreetmap.org/node/${d.id}" target="_blank" rel="noopener">View this device on OpenStreetMap</a></div>`;
   el.classList.add('on');
@@ -808,8 +923,11 @@ function tick() {
     cc.car.position.set(a[0] + (b[0] - a[0]) * u, 0.1, a[1] + (b[1] - a[1]) * u);
     cc.car.rotation.y = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
   }
-  const phase = Math.floor(clock / 12) % 2;
-  signalHeads.forEach((s) => s.head.material.color.setHex(s.phase === phase ? 0x22c55e : 0xef4444));
+  updateSignalHeads();
+  // camera labels only when you're close enough to tell them apart
+  if ((labelTick = (labelTick + 1) % 10) === 0) for (const v of devices) {
+    if (v.cat === 'cam' && v.label) v.label.visible = groups.cam.visible && camera.position.distanceTo(v.apex) < 120;
+  }
 
   const blink = 0.5 + 0.5 * Math.sin(clock * 4);
   for (const v of devices) {
@@ -850,7 +968,7 @@ function tick() {
 }
 tick();
 window.__street3d = { devices: devices.length, readers: readers.length, cars: cars.length, edges: edges.length,
-  get reads() { return readCount; }, get clock() { return clock; }, renderer,
+  get reads() { return readCount; }, get clock() { return clock; }, renderer, cars, signals, stepCars,
   // test hook: run the traffic simulation forward without rendering
   view(name) { setView(name); if (fly) { camera.position.copy(fly.p1); controls.target.copy(fly.t1); fly = null; } controls.update(); },
   select(i) { showDetail(devices[i]); if (fly) { camera.position.copy(fly.p1); controls.target.copy(fly.t1); fly = null; } },
