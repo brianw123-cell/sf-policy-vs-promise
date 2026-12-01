@@ -177,7 +177,7 @@ const isSmall = window.matchMedia('(max-width: 899px)').matches;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
 } catch (e) {
   fail("Your browser couldn't start 3D graphics", "This page needs WebGL. Try a recent Chrome, Safari or Firefox, or turn on hardware acceleration in your browser settings.");
   throw e;
@@ -357,7 +357,7 @@ if (park) {
   const shape = new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, -z)));
   const g = new THREE.ExtrudeGeometry(shape, { depth: 0.6, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x646c7e, emissive: 0x1c2230, roughness: 0.7 }));
-  m.receiveShadow = true; scene.add(m);
+  m.name = 'plaza'; m.receiveShadow = true; scene.add(m);
   const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
   squareCenter = V(cx, 0, cz);
   // Dewey Monument: granite base, tall column, figure on top
@@ -395,6 +395,88 @@ if (park) {
     o.position.set(x, 4.3, z); o.updateMatrix(); stL.setMatrixAt(i, o.matrix);
   });
   [palmT, palmL, stT, stL].forEach((m) => { m.castShadow = true; scene.add(m); });
+}
+
+// ---------- garage ramps: the driveways that run down into the Union Square Garage ----------
+// OSM maps them as one-way driveways that start at the curb on Geary (and Post) and end inside
+// the square, where they go underground. Each is drawn as an open trench that slopes down to a
+// tunnel mouth. A stencil mask cuts the opening out of the ground, sidewalk, roads and plaza.
+const ramps = [];
+if (park) {
+  const ring = cleanRing(park.pts);
+  const inside = (x, z) => {
+    let hit = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      if ((ring[i][1] > z) !== (ring[j][1] > z) && x < (ring[j][0] - ring[i][0]) * (z - ring[i][1]) / (ring[j][1] - ring[i][1]) + ring[i][0]) hit = !hit;
+    }
+    return hit;
+  };
+  const sc = squareCenter;
+  for (const r of D.roads) {
+    if (r.service !== 'driveway' || r.pts.length < 2 || !r.pts.some(([x, z]) => inside(x, z))) continue;
+    let pts = r.pts.slice();
+    const d0 = Math.hypot(pts[0][0] - sc.x, pts[0][1] - sc.z), d1 = Math.hypot(pts[pts.length - 1][0] - sc.x, pts[pts.length - 1][1] - sc.z);
+    if (d0 < d1) pts.reverse(); // street end first, inner end last
+    ramps.push({ road: r, pts });
+  }
+}
+if (ramps.length) {
+  const HALF = 2.2, TOP = 0.62, DEPTH = 4.2, PORTAL = 2.6;
+  const floorPos = [], wallPos = [], backPos = [], portalPos = [], maskPos = [];
+  const quad = (arr, a, b, c, d) => arr.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const yAt = (s, L) => 0.04 - DEPTH * Math.min(1, s / L);
+  for (const rp of ramps) {
+    const pts = rp.pts, Lft = offsetLine(pts, HALF), Rgt = offsetLine(pts, -HALF);
+    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = cum[cum.length - 1];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const y0 = yAt(cum[i], L), y1 = yAt(cum[i + 1], L);
+      quad(floorPos, [Lft[i][0], y0, Lft[i][1]], [Rgt[i][0], y0, Rgt[i][1]], [Rgt[i + 1][0], y1, Rgt[i + 1][1]], [Lft[i + 1][0], y1, Lft[i + 1][1]]);
+      for (const S of [Lft, Rgt]) quad(wallPos, [S[i][0], y0, S[i][1]], [S[i + 1][0], y1, S[i + 1][1]], [S[i + 1][0], TOP, S[i + 1][1]], [S[i][0], TOP, S[i][1]]);
+      quad(maskPos, [Lft[i][0], TOP, Lft[i][1]], [Rgt[i][0], TOP, Rgt[i][1]], [Rgt[i + 1][0], TOP, Rgt[i + 1][1]], [Lft[i + 1][0], TOP, Lft[i + 1][1]]);
+    }
+    // back wall with the tunnel mouth into the garage
+    const n = pts.length - 1, l = Lft[n], rr = Rgt[n], yb = yAt(L, L), yp = yb + PORTAL;
+    const ins = 0.35, li = [l[0] + (rr[0] - l[0]) * ins / (2 * HALF), l[1] + (rr[1] - l[1]) * ins / (2 * HALF)], ri = [rr[0] + (l[0] - rr[0]) * ins / (2 * HALF), rr[1] + (l[1] - rr[1]) * ins / (2 * HALF)];
+    quad(backPos, [l[0], yp, l[1]], [rr[0], yp, rr[1]], [rr[0], TOP, rr[1]], [l[0], TOP, l[1]]);
+    quad(backPos, [l[0], yb, l[1]], [li[0], yb, li[1]], [li[0], yp, li[1]], [l[0], yp, l[1]]);
+    quad(backPos, [ri[0], yb, ri[1]], [rr[0], yb, rr[1]], [rr[0], yp, rr[1]], [ri[0], yp, ri[1]]);
+    quad(portalPos, [li[0], yb + 0.01, li[1]], [ri[0], yb + 0.01, ri[1]], [ri[0], yp, ri[1]], [li[0], yp, li[1]]);
+    rp.mouth = V((l[0] + rr[0]) / 2, yp, (l[1] + rr[1]) / 2);
+  }
+  const geo = (p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; };
+  const floor = new THREE.Mesh(geo(floorPos), new THREE.MeshStandardMaterial({ color: 0x2a303b, roughness: 0.9, side: THREE.DoubleSide }));
+  const walls = new THREE.Mesh(geo(wallPos), new THREE.MeshStandardMaterial({ color: 0x9aa0ab, roughness: 0.85, side: THREE.DoubleSide }));
+  const back = new THREE.Mesh(geo(backPos), new THREE.MeshStandardMaterial({ color: 0x9aa0ab, roughness: 0.85, side: THREE.DoubleSide }));
+  const portal = new THREE.Mesh(geo(portalPos), new THREE.MeshBasicMaterial({ color: 0x07090c, side: THREE.DoubleSide }));
+  [floor, walls, back].forEach((m) => { m.receiveShadow = true; scene.add(m); });
+  scene.add(portal);
+  // a warm strip of garage light just inside each tunnel mouth
+  for (const rp of ramps) {
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+    const e = rp.pts[rp.pts.length - 1], p = rp.pts[rp.pts.length - 2];
+    glow.position.set(rp.mouth.x, rp.mouth.y - 0.25, rp.mouth.z);
+    glow.rotation.y = Math.atan2(-(e[1] - p[1]), e[0] - p[0]) + Math.PI / 2;
+    scene.add(glow);
+  }
+  // Stencil mask: drawn first, invisible, marks the opening so the ground layers skip it.
+  const mask = new THREE.Mesh(geo(maskPos), new THREE.MeshBasicMaterial({
+    colorWrite: false, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
+  }));
+  mask.renderOrder = -100; scene.add(mask);
+  for (const m of [ground, block, roadMesh, pedMesh, scene.getObjectByName('plaza')]) {
+    if (!m) continue;
+    Object.assign(m.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc,
+      stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp });
+  }
+  // one label per pair of ramps (in and out lanes sit side by side)
+  const done = [];
+  for (const rp of ramps) {
+    if (done.some((q) => q.distanceTo(rp.mouth) < 40)) continue;
+    done.push(rp.mouth);
+    label('Garage ramp', 'street', V(rp.pts[0][0], 4, rp.pts[0][1]));
+  }
 }
 
 // ---------- buildings ----------
